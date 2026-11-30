@@ -31,7 +31,7 @@
 | :--- | :--- | :--- |
 | **Lecturer Login View** | `/` (`login.html`) | Authenticates lecturer credentials against PocketBase and stores the auth token in `localStorage`. |
 | **Lecturer Dashboard** | `/lecturer` (`lecturer.html`) | Real-time classroom control center: opens/closes sessions, projects dynamic QR codes with auto-polling, triggers async AI Vision headcount audits, displays live student Q&A console, manages KISS polls, downloads AI lecture summaries, exports spreadsheets, and runs GitHub similarity comparisons. |
-| **Student Mobile App** | `/student` (`index.html`) | KISS smartphone interface requiring zero installation: allows 15-second attendance check-in, live question submission, and single-tap poll voting. |
+| **Student Mobile App** | `/student` (`index.html`) | KISS smartphone interface requiring zero installation: allows 15-second attendance check-in, real-time and asynchronous (offline) question submission, and single-tap poll voting. |
 
 ---
 
@@ -40,10 +40,11 @@
 ### 3.1 API & Orchestration Layer
 * **`FastAPI Application` (`backend/main.py`)**
   * **Pattern Role:** HTTP Controller / Presentation Adapter.
-  * **Responsibilities:** Exposes all REST endpoints (`/api/sessions/*`, `/api/attendance/*`, `/api/messages`, `/api/polls/*`, `/api/summarize`, `/api/review-homework`, `/api/repos/*`, `/api/jobs/{job_id}`, `/api/public-url`, `/api/students/*`), serves frontend HTML files, and executes startup schema auto-migration (`bootstrap_database()`).
+  * **Responsibilities:** Exposes all REST endpoints (`/api/sessions/*`, `/api/attendance/*`, `/api/messages`, `/api/polls/*`, `/api/summarize`,  `/api/repos/*`, `/api/jobs/{job_id}`, `/api/public-url`, `/api/students/*`), serves frontend HTML files, and executes startup schema auto-migration (`bootstrap_database()`).
 * **`SmartClassFacade` (`backend/facade.py`)**
   * **Pattern Role:** **Facade Pattern** (Structural).
-  * **Responsibilities:** Exposes a single unified API to `main.py`, decoupling HTTP handlers from internal service orchestration, repositories, and tunnel log parsing.
+  * **Responsibilities:** Exposes a single unified API to `main.py`, decoupling HTTP handlers from internal service orchestration, repositories, and tunnel log parsing. 
+    *(Note: Stateless multimodal AI tasks in `AIService` are dispatched directly by `main.py` via `job_store` rather than through the session/comparison facade.)*
   * **Key Methods:** `configure()`, `get_public_tunnel_url()`, `import_course_students()`, `get_student_directory()`, `start_attendance_session()`, `get_current_session()`, `register_student_attendance()`, `run_attendance_audit()`, `override_student_attendance()`, `finalize_attendance_session()`, `generate_attendance_report()`, `send_student_message()`, `create_poll()`, `get_active_poll()`, `vote_in_poll()`, `get_poll_results()`, `import_repos_csv()`, `compare_my_repo()`, `repos_status()`, `compare_for_student()`.
 * **`SystemFactory` (`backend/factory.py`)**
   * **Pattern Role:** **Factory Pattern** (Creational).
@@ -75,7 +76,7 @@
 * **`ISuspicionStrategy(ABC)` (`backend/interfaces/strategies.py`)**
   * **Responsibilities:** Contract `calculate(...) -> SuspicionReport` and `classify_student(...)` for two-tier suspicion evaluation.
 * **`IExportStrategy(ABC)` (`backend/interfaces/strategies.py`)**
-  * **Responsibilities:** Contract `media_type()`, `file_extension()`, and `export(students, records, session_id) -> bytes` for attendance report generation.
+  * **Responsibilities:** Contract `media_type()`, `file_extension()`, and `export(students: list, records: list, session_id: str = "") -> bytes` for attendance report generation.
 * **`ISimilarityStrategy(ABC)` (`backend/strategies/similarity_strategy.py`)**
   * **Responsibilities:** Contract `fingerprint(sources: dict[str, str]) -> set[int]` and `score(a: set[int], b: set[int]) -> float` for code similarity comparison.
 
@@ -94,7 +95,7 @@
 * **`AttendanceService` (`backend/services/attendance_service.py`)**
   * **Responsibilities:** Core classroom domain service managing student roster seeding (`import_students_from_csv`), session lifecycle (`open_session`, `close_session`, `get_active_or_latest_session`), idempotent student check-in (`check_in_student`), manual overrides (`manual_override`), live Q&A (`send_message`), KISS polls (`create_poll`, `get_active_poll`, `submit_poll_vote`, `get_poll_results`), automatic verification upgrades (`_upgrade_verification`), and hybrid vision auditing (`audit_headcount`) via injected `IHeadcountStrategy`, `ISuspicionStrategy`, and `IExportStrategy`.
 * **`AIService` (`backend/services/ai_service.py`)**
-  * **Responsibilities:** Encapsulates Google Gemini API calls (`_generate_with_retry`) with audio extraction (`extract_audio`) to generate Markdown lecture summaries (`summarize_content`) and automated homework reviews (`review_homework`).
+  * **Responsibilities:** Encapsulates Google Gemini API calls (`_generate_with_retry`) with audio extraction (`extract_audio`) to generate Markdown lecture summaries (`summarize_content`).
 * **`RepoComparisonService` (`backend/services/repo_comparison_service.py`)**
   * **Responsibilities:** Imports student GitHub URLs from CSV (`import_repos_csv`), computes and caches structural fingerprints (`_fingerprint`), and evaluates target submissions against the corpus (`compare`, `compare_for_student`).
 * **`GitHubClient` (`backend/services/github_client.py`)**
@@ -112,6 +113,6 @@
 * **`SmartRatioSuspicionStrategy(ISuspicionStrategy)` (`backend/strategies/suspicion_strategy.py`)**
   * **Responsibilities:** Computes class-level suspicion (`calculate`) from the ratio/delta between registered check-ins, active participants, and AI headcount, and classifies each student (`classify_student`) into a `SuspicionLevel` with a Hebrew explanation.
 * **`ExcelExportStrategy(IExportStrategy)` (`backend/strategies/export_strategy.py`)**
-  * **Responsibilities:** Exports attendance rosters, statuses, and verification levels into an `.xlsx` Excel spreadsheet (`export`).
+  * **Responsibilities:** Exports attendance rosters, statuses, verification levels, and the uploaded classroom photo (when available for `session_id`) into an `.xlsx` Excel spreadsheet (`export`).
 * **`TokenShingleSimilarity(ISimilarityStrategy)` (`backend/strategies/similarity_strategy.py`)**
-  * **Responsibilities:** Normalizes source code tokens (`_normalize`), generates $k$-shingle hash sets (`fingerprint`, default `k=6`), and computes Jaccard/overlap similarity percentages (`score`).
+  * **Responsibilities:** Normalizes source code tokens (`_normalize`), generates $k$-shingle hash sets (`fingerprint`, default `k=6`), and computes normalized Jaccard similarity scores in the range `[0.0, 1.0]` (`score`).

@@ -24,14 +24,14 @@
 * **US-L1 (Session & QR Setup):** *As a lecturer, I want to open a class session with one click and project a live QR code with a 2-digit code, so that students can join immediately without installing an app or logging in.*
 * **US-L2 (AI Attendance Audit):** *As a lecturer, I want to snap and upload a photo of the classroom to automatically count heads and flag discrepancies against digital check-ins, so that I can verify physical attendance in seconds without manual roll call.*
 * **US-L3 (Attendance Export):** *As a lecturer, I want to manually override individual attendance statuses when needed and export the final sheet to Excel, so that I have a reliable record for course administration.*
-* **US-L4 (Live Student Q&A):** *As a lecturer, I want to see student questions stream into a live console during my lecture, so that shy or back-row students can ask questions without interrupting the flow.*
+* **US-L4 (Real-Time & Offline Student Q&A):** *As a lecturer, I want student questions and suggestions to stream into a live console during my lecture and remain persistently stored for asynchronous review afterward, so that no student feedback is lost.*
 * **US-L5 (On-the-Spot KISS Polls):** *As a lecturer, I want to launch a quick multiple-choice poll mid-lecture and watch answers update in real time, so that I can immediately gauge whether the class understood a concept.*
 * **US-L6 (AI Lecture Summary):** *As a lecturer, I want to upload a recorded lecture video or transcript and receive a structured Markdown summary, so that I can share clean study notes with the class.*
 * **US-L7 (GitHub Repository Similarity Comparison):** *As a lecturer, I want to enter a target GitHub repository URL and compare it against the class repository corpus, so that I can automatically detect structural code similarity and potential plagiarism.*
 
 ### Student Stories
 * **US-S1 (Zero-Friction Check-In):** *As a student, I want to scan the projected QR code on my phone, pick my name, and enter a 2-digit number, so that my attendance is marked in under 15 seconds.*
-* **US-S2 (Real-Time Question Submission):** *As a student, I want to send questions or suggestions from my phone during class, so that the lecturer sees my question immediately and knows I am actively participating.*
+* **US-S2 (Real-Time & Offline Question Submission):** *As a student, I want to send questions or suggestions from my phone during class—or asynchronously while the session remains open even after temporary connectivity drops—so that the lecturer receives my feedback.*
 * **US-S3 (Instant Poll Voting):** *As a student, I want active class polls to pop up automatically on my phone so I can vote with a single tap.*
 
 ---
@@ -86,27 +86,29 @@
 
 ---
 
-### UC-04: Manual Attendance Override & Spreadsheet Export
+### UC-04: Manual Attendance Override & One-Click Spreadsheet Export
 * **Primary Actor:** Lecturer
-* **Preconditions:** A session exists with a loaded student roster.
+* **Preconditions:** A session exists with a loaded student roster (and optionally an uploaded classroom audit photo).
 * **Main Flow:**
   1. Lecturer clicks **"סמן ידנית"** next to any student row in the live attendance table (`POST /api/sessions/{session_id}/override/{student_id}`).
   2. `AttendanceService.manual_override()` toggles the student's attendance status (`PRESENT` / `ABSENT`) and refreshes the table.
-  3. When ready, lecturer clicks **"ייצוא גיליון Excel"** (`GET /api/sessions/{session_id}/export`).
-  4. `AttendanceService.export_attendance()` delegates to `ExcelExportStrategy` to generate a formatted `.xlsx` workbook containing student names, groups, statuses, and verification levels, returning it as a file download.
-* **Postconditions:** Lecturer obtains an offline `.xlsx` spreadsheet of the session's attendance record.
+  3. After auditing headcount and closing the session, the lecturer clicks **"ייצוא גיליון Excel"** (`GET /api/sessions/{session_id}/export`).
+  4. `AttendanceService.export_attendance()` delegates to `ExcelExportStrategy` to generate a formatted `.xlsx` workbook containing student names, groups, attendance statuses, verification levels, and the uploaded classroom photo, returning it as a file download.
+* **Postconditions:** Lecturer obtains an offline `.xlsx` spreadsheet with the full attendance record and classroom photo.
 
 ---
 
-### UC-05: Real-Time Student Q&A & Verification Upgrade
+### UC-05: Real-Time & Offline Student Q&A & Verification Upgrade
 * **Primary Actor:** Student | **Secondary Actor:** Lecturer
-* **Preconditions:** Student is checked into an active `OPEN` session.
-* **Main Flow:**
+* **Preconditions:** The system and lecture session remain open (not shut down); student is registered in the session.
+* **Main Flow (Real-Time):**
   1. Student types a question or comment in the mobile UI and taps **"שלח שאלה"**.
   2. Frontend sends `POST /api/messages` (`session_id`, `student_id`, `student_name`, `text`).
   3. `AttendanceService.send_message()` persists the message in PocketBase and calls `_upgrade_verification()` to automatically upgrade the student's attendance `verification_level` from `REGISTERED` to `VERIFIED_ACTIVE`.
   4. Lecturer's live console receives the message via PocketBase Realtime subscription, appends `[Student Name]: Question`, scrolls to the bottom, and updates the browser tab title to `"(!) שאלה חדשה"`.
-* **Postconditions:** Question is logged and displayed to the lecturer; student's active presence is confirmed (`VERIFIED_ACTIVE`).
+* **Alternative Flow (Offline / Asynchronous Submission):**
+  * *AF-1 (Transient Disconnect or Asynchronous Review):* If a student experiences a temporary network interruption before submission completes, the request is dispatched once connectivity is restored as long as the session has not been closed. Similarly, if the lecturer is not actively viewing the live console when a comment is submitted, PocketBase persists the record in `messages` for asynchronous inspection.
+* **Postconditions:** Question or suggestion is persistently logged for the lecturer; student's active presence is confirmed (`VERIFIED_ACTIVE`).
 
 ---
 

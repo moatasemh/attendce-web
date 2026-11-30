@@ -94,9 +94,8 @@ classDiagram
     }
 
     class AIService {
-        +summarize_content(file_bytes: bytes, mime_type: str) str
-        +review_homework(repo_url: str) str
-        -_generate_with_retry(contents: list) str
+    +summarize_content(file_bytes: bytes, mime_type: str) str
+    -_generate_with_retry(contents: list) str
     }
 
     class RepoComparisonService {
@@ -150,13 +149,13 @@ classDiagram
         <<interface>>
         +media_type() str
         +file_extension() str
-        +export(students: list, records: list, session_id: str) bytes
+        +export(students: list, records: list, session_id: str = "") bytes
     }
 
     class ExcelExportStrategy {
         +media_type() str
         +file_extension() str
-        +export(students: list, records: list, session_id: str) bytes
+        +export(students: list, records: list, session_id: str = "") bytes
     }
 
     class ISimilarityStrategy {
@@ -368,7 +367,7 @@ sequenceDiagram
 
 ---
 
-### 2.3 Live Student Q&A & Verification Upgrade (UC-05)
+### 2.3 Real-Time & Offline Student Q&A & Verification Upgrade (UC-05)
 
 ```mermaid
 sequenceDiagram

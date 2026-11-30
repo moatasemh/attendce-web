@@ -107,14 +107,6 @@
           <input type="file" id="summary-file" accept="video/*,text/plain">
           <button id="summary-btn" onclick="summarize()">צור סיכום</button>
       </div>
-
-      <hr>
-
-      <h5>ביקורת שיעורי בית (CSV)</h5>
-      <div class="grid">
-          <input type="file" id="homework-file" accept=".csv">
-          <button onclick="reviewHomework()">נתח שיעורי בית</button>
-      </div>
     </article>
 
     <article id="table-box" style="display:none;">
@@ -447,17 +439,6 @@
       } finally {
         setBusy(btn, false, '', IDLE);
       }
-    }
-
-    async function reviewHomework() {
-        const file = document.getElementById('homework-file').files[0];
-        if (!file) return alert('בחר קובץ CSV');
-        const formData = new FormData(); formData.append('file', file);
-        alert('בודק שיעורי בית...');
-        const res = await fetch('/api/review-homework', { method: 'POST', body: formData });
-        const data = await res.json();
-        console.log(data.reviews);
-        alert('הבדיקה הסתיימה! התוצאות הודפסו לקונסול (F12).');
     }
 
     pb.collection('attendance').subscribe('*', function () { renderAttendanceTable(); });

@@ -11,7 +11,7 @@
 In accordance with the **KISS (Keep It Simple, Stupid)** principle and the requirement to deliver a live, zero-installation classroom demo, every tool in the stack was selected based on four criteria:
 1. **Zero Student Friction:** Runs directly in any mobile browser without app store downloads or institutional SSO logins.
 2. **Real-Time Concurrency:** Capable of absorbing 50+ simultaneous student check-ins, live questions, and poll votes within seconds.
-3. **LLM & Vision Readiness:** Native multimodal support for classroom photo headcounts, lecture video summarization, and code review.
+3. **LLM & Vision Readiness:** Native multimodal support for classroom photo headcounts, lecture video summarization, and LLM homework review.
 4. **Reproducible Deployment:** Single-command startup (`docker compose up -d`) across development and classroom presentation environments.
 
 ---
@@ -25,7 +25,7 @@ In accordance with the **KISS (Keep It Simple, Stupid)** principle and the requi
 | **Reverse Proxy** | **Caddy (`caddy:alpine`)** | Nginx, Traefik | Minimal 10-line configuration (`Caddyfile`), automatic routing of `/api/*`, `/pb/*`, and static frontend files under a single port (`8080`), eliminating CORS issues. |
 | **Containerization** | **Docker & Docker Compose** | Local virtual environments (`venv`), VM | Isolates backend, database, proxy, and tunnel into reproducible microservices with persistent named volumes. |
 | **Public Ingress / Tunnel** | **Cloudflare Tunnel (`cloudflared`)** *(with `localhost.run` SSH fallback)* | ngrok, Localtunnel, Port Forwarding | Exposes `localhost:8080` over a valid HTTPS URL (`trycloudflare.com`) without router configuration or account signup, allowing students to connect via cellular 4G/5G. |
-| **Multimodal AI & Vision** | **Google Gemini (`gemini-3.5-flash-lite`)** | OpenAI GPT-4o, local YOLO/Whisper models | Single unified SDK (`google-genai`) handles image headcounting, `.mp4` lecture video summarization, and homework evaluation with sub-3-second latency and zero local GPU dependency. |
+| **Multimodal AI & Vision** | **Google Gemini (`gemini-3.5-flash-lite`)** | OpenAI GPT-4o, local YOLO/Whisper models | Single unified SDK (`google-genai`) handles image headcounting, `.mp4` lecture video summarization. |
 | **Code Repository Analysis** | **GitHub REST API (`GitHubClient`)** | Local `git clone` subprocesses, GraphQL API | Fetches repository file trees and source files directly over HTTP without disk bloat. |
 | **Frontend UI** | **Vanilla JS + Pico.css + `qrcode.js`** | React, Vue, Angular | Zero build step, instant mobile page load (<50 KB total assets), semantic responsive styling via Pico.css, and client-side dynamic QR generation. |
 

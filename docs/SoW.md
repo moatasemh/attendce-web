@@ -27,7 +27,7 @@ The engineering team will produce and maintain the following technical artifacts
 5. **Use Cases & Client Stories (`docs/Use_Cases.md`):** End-to-end user flows for lecturers and students.
 6. **Software Components Definition (`docs/Components.md`):** Modular breakdown of backend, frontend, database, and infrastructure layers.
 7. **Low-Level UML Diagrams (`docs/Diagrams.md`):** Detailed Class Diagrams and Sequence Diagrams illustrating OOP patterns and runtime interactions.
-8. **Testing Strategy & Automated Suite (`docs/Testing_Strategy.md` & `tests/`):** Class-mapped testing plan and executable `pytest` unit/integration tests.
+8. **Testing Strategy & Automated Suite (`docs/Testing_Strategy.md` & `backend/tests/`):** Class-mapped testing plan and executable `pytest` unit/integration tests.
 
 ### 2.2 Web Application Functional Deliverables
 1. **Hybrid Attendance & Suspicion Auditing (Primary Module):**
@@ -35,9 +35,9 @@ The engineering team will produce and maintain the following technical artifacts
    * Zero-friction student check-in using name selection and a 2-digit session code.
    * Automated classroom headcount from uploaded photographs via multimodal AI Vision (`GeminiVisionStrategy`).
    * Suspicion level calculation (`NONE`, `LOW`, `MEDIUM`, `HIGH`) at both class and individual student levels based on headcount delta and live participation (`SmartRatioSuspicionStrategy`).
-   * Real-time attendance dashboard with manual override and one-click Excel spreadsheet export (`ExcelExportStrategy`).
-2. **Real-Time Student Q&A & Suggestions:**
-   * Live submission of questions/comments from student smartphones to the lecturer's console, automatically upgrading the student's verification status to `VERIFIED_ACTIVE`.
+   * Real-time attendance dashboard with manual override and one-click Excel spreadsheet export (`ExcelExportStrategy`) containing the attendance roster and uploaded classroom photo.
+2. **Real-Time & Offline Student Q&A & Suggestions:**
+   * Submission of questions and feedback from student smartphones both live during class (streaming immediately to the lecturer's console) and asynchronously/offline (persisted in PocketBase for review as long as the session remains open), automatically upgrading the student's verification status to `VERIFIED_ACTIVE`.
 3. **On-the-Spot KISS Polls:**
    * Instant creation of multiple-choice polls by the lecturer with live mobile voting and real-time result aggregation.
 4. **AI Lecture Summarizer:**
@@ -87,5 +87,5 @@ The project will be considered complete and ready for grading when all of the fo
 1. **Repository Completeness:** All 12 items listed in the assignment To-Do list are present, well-structured, and documented in the GitHub repository.
 2. **End-to-End Functionality:** All 5 core features execute reliably without unhandled server errors (`500`) or UI freezes.
 3. **Concurrency & Latency:** The system absorbs 50 simultaneous student requests in under 3 seconds without SQLite locking errors, and AI Vision/Summary jobs return results asynchronously within ~1–4 seconds.
-4. **Automated Test Verification:** All unit and integration tests in `tests/` pass (`pytest -v`) and cover the core domain, service, facade, and strategy classes.
+4. **Automated Test Verification:** All unit and integration tests in `backend/tests/` pass (`pytest -v`) and cover the core domain, service, facade, and strategy classes.
 5. **Live Demo Execution:** Successful live demonstration in class verifying real-time interaction between student smartphones and the lecturer dashboard.

@@ -27,8 +27,8 @@ Existing digital classroom tools (video conferencing platforms, static LMS porta
    * Lecturers create quick multiple-choice polls during class; students vote on their phones and results stream live to the lecturer's screen.
 4. **AI Class Video & Transcript Summarizer:**
    * Asynchronous background processing of class recordings (`.mp4`) or transcripts (`.txt`) using Google Gemini (`gemini-3.5-flash-lite`) to generate structured Markdown lecture summaries.
-5. **LLM Homework Review & GitHub Repository Comparison:**
-   * Batch homework review from CSV submissions and automated pairwise code similarity analysis against a repository dataset via the GitHub API.
+5. **GitHub Homework Repository Comparison:**
+   * Upload a CSV dataset of student GitHub assignment links (`POST /api/repos/import`) and compare any target repository URL (`GET /api/repos/compare`) against the stored corpus using structural $k$-shingle code similarity (`RepoComparisonService`, `GitHubClient`, and `TokenShingleSimilarity`).
 
 ### Out of Scope (Per Assignment Guidelines)
 * Direct integration with external institutional systems (Moodle, Zoom, or מידע אישי).
@@ -68,7 +68,7 @@ oop2/
 │   │   └── pocketbase_repo.py         # PocketBaseRepository REST API persistence
 │   ├── services/                      # Core business logic & external integrations
 │   │   ├── attendance_service.py      # AttendanceService & AuditResult
-│   │   ├── ai_service.py              # AIService (Gemini video summary & homework review)
+│   │   ├── ai_service.py              # AIService (Gemini lecture video & transcript summary)
 │   │   ├── repo_comparison_service.py # RepoComparisonService (CSV ingestion & similarity)
 │   │   ├── github_client.py           # GitHubClient (authenticated GitHub API wrapper)
 │   │   └── job_store.py               # Non-blocking background worker queue
@@ -150,11 +150,11 @@ All required software engineering artifacts are maintained under the `docs/` dir
 
 ## 6. Setup & Running the Application
 
-> **Note:** To use the AI features (Vision headcount, video summary, homework review), you must provide a valid `GEMINI_API_KEY` in the `.env` file (obtainable from Google AI Studio).
+> **Note:** To use the AI features (Vision headcount, video summary), you must provide a valid `GEMINI_API_KEY` in the `.env` file (obtainable from Google AI Studio).
 
 ### Prerequisites
 * **Docker Desktop** (with Docker Compose v2)
-* **Google Gemini API Key** (for Vision headcount, lecture summary, and homework review)
+* **Google Gemini API Key** (for Vision headcount, lecture summary)
 * **GitHub Personal Access Token** (optional, increases GitHub API limit from 60 to 5,000 req/hr)
 
 ### 1. Environment Configuration
@@ -221,14 +221,14 @@ Follow these steps to run a complete end-to-end demonstration of the Smart Class
 1. Under "סיכום שיעור (AI)", upload a short `.mp4` video or `.txt` transcript.
 2. Click **"צור סיכום"**. The system processes it asynchronously and automatically downloads a structured Markdown summary file.
 
-### Step 5: Close Session & Export (Feature 1)
-1. At the bottom of the attendance card, enter the final physical headcount and click **"אשר וסגור רישום"**.
-2. The system will automatically generate and download a formatted Excel (`XLSX`) spreadsheet containing the attendance roster, statuses, and the uploaded classroom photo.
-
-### Step 6: AI Vision Headcount & Suspicion Audit (Feature 1)
-1. On the lecturer dashboard, under "בקרת כמות היברידית", upload a classroom photo.
+### Step 5: AI Vision Headcount & Suspicion Audit (Feature 1)
+1. Toward the end of the lecture (after students have participated in polls and Q&A), go to **"בקרת כמות היברידית"** on the lecturer dashboard and upload a classroom photo.
 2. Click **"ספור ראשים וחשב דרגת חשד"**.
-3. The background worker will process the image via Gemini Vision and display the class-level suspicion score, the headcount delta, and a per-student suspicion breakdown.
+3. The background worker processes the image via Gemini Vision. If the registered student count exceeds the AI headcount, `SmartRatioSuspicionStrategy` computes the class-level suspicion score, headcount delta, and per-student suspicion breakdown (factoring in each student's live poll/Q&A participation).
+
+### Step 6: Close Session & One-Click Excel Export (Feature 1)
+1. At the bottom of the attendance card, enter the final physical headcount and click **"אשר וסגור רישום"** (`POST /api/sessions/{session_id}/close`).
+2. Click **"ייצוא גיליון Excel"** (`GET /api/sessions/{session_id}/export`) to generate and download a formatted Excel (`XLSX`) spreadsheet containing the full attendance roster, statuses, verification levels, and the uploaded classroom photo.
 
 ### Step 7: GitHub Homework Comparison (Feature 5)
 1. At the bottom of the dashboard, upload a `.csv` of student GitHub links using **"העלה קובץ קישורים"**.

@@ -60,45 +60,47 @@ Smart Classroom operates as a containerized microservices stack orchestrated via
 
 ## 3. System Features & Functional Requirements
 
-### 3.1 Feature 1: Session Management & Authentication
-* **FR-1.1:** The system shall authenticate lecturers via PocketBase admin credentials before granting access to `/lecturer`.
-* **FR-1.2:** The system shall automatically initialize required database collections (`sessions`, `students`, `attendance`, `messages`, `polls`, `poll_votes`, `repositories`) and seed the initial student roster (`demo_assets/students.csv`) if empty.
-* **FR-1.3:** The lecturer shall be able to open a new lecture session (`POST /api/sessions/open`) with a custom title, generating a unique 2-digit numeric `class_code` and setting session status to `OPEN`.
-* **FR-1.4:** The lecturer dashboard shall automatically discover the active public tunnel URL (`GET /api/public-url`) and render a live QR code pointing to `<PUBLIC_URL>/student`.
-* **FR-1.5:** The lecturer shall be able to close an active session (`POST /api/sessions/{session_id}/close`), recording the final confirmed headcount and setting status to `CLOSED`.
+### 3.1 Feature 1: Hybrid Attendance & Suspicion Auditing (Primary Feature)
 
-### 3.2 Feature 2: Hybrid Attendance & Suspicion Auditing (Primary Feature)
-* **FR-2.1:** A student shall be able to mark attendance (`POST /api/attendance/checkin`) by selecting their name and submitting the active 2-digit `class_code`.
-* **FR-2.2:** The system shall reject check-in attempts with an invalid `class_code` (`InvalidCredentialsError`), an unrecognized student name (`ResourceNotFoundError`), or when no `OPEN` session exists (`SessionClosedError`), returning an explicit HTTP error (`400`/`404`).
-* **FR-2.3:** Duplicate check-ins by the same student within the same session shall be handled idempotently without creating duplicate attendance records.
-* **FR-2.4:** Upon valid check-in, the student's initial verification level shall be recorded as `REGISTERED`, and the lecturer's attendance counter and table shall update in real time via WebSocket.
-* **FR-2.5:** The lecturer shall be able to manually toggle/override any student's attendance status (`POST /api/sessions/{session_id}/override/{student_id}`).
-* **FR-2.6:** The lecturer shall be able to upload a classroom photograph (`POST /api/sessions/{session_id}/audit`) to trigger an asynchronous AI Vision headcount (`IHeadcountStrategy` / `GeminiVisionStrategy`).
-* **FR-2.7:** Upon headcount completion, `ISuspicionStrategy` (`SmartRatioSuspicionStrategy`) shall compute:
-  * **Class-level suspicion (`SuspicionLevel`: `NONE`, `LOW`, `MEDIUM`, `HIGH`)** and explanation based on the delta between `registered_count` and `ai_headcount`.
-  * **Per-student suspicion level** factoring in verification level (`VERIFIED_ACTIVE` vs. `REGISTERED`), polls answered, and questions submitted.
-* **FR-2.8:** The lecturer shall be able to export the session's attendance roster, status, and verification levels as a downloadable Excel spreadsheet (`GET /api/sessions/{session_id}/export` via `IExportStrategy` / `ExcelExportStrategy`).
+#### 3.1.1 Session Management & Authentication
+- **FR-1.1:** The system shall authenticate lecturers via PocketBase admin credentials before granting access to `/lecturer`.
+- **FR-1.2:** The system shall automatically initialize required database collections (`sessions`, `students`, `attendance`, `messages`, `polls`, `poll_votes`, `repositories`) and seed the initial student roster (`demo_assets/students.csv`) if empty.
+- **FR-1.3:** The lecturer shall be able to open a new lecture session (`POST /api/sessions/open`) with a custom title, generating a unique 2-digit numeric `class_code` and setting session status to `OPEN`.
+- **FR-1.4:** The lecturer dashboard shall automatically discover the active public tunnel URL (`GET /api/public-url`) and render a live QR code pointing to `<PUBLIC_URL>/student`.
+- **FR-1.5:** The lecturer shall be able to close an active session (`POST /api/sessions/{session_id}/close`), recording the final confirmed headcount and setting status to `CLOSED`.
 
-### 3.3 Feature 3: Real-Time Student Q&A & Suggestions
-* **FR-3.1:** Checked-in students shall be able to submit text questions or feedback (`POST /api/messages`) during an `OPEN` session.
-* **FR-3.2:** Submitted messages shall appear immediately in the lecturer's live console via PocketBase Realtime subscription, auto-scrolling to the latest entry.
-* **FR-3.3:** Submitting a valid message shall automatically upgrade the student's attendance `verification_level` from `REGISTERED` to `VERIFIED_ACTIVE`.
+#### 3.1.2 Hybrid Attendance & Suspicion Auditing
+- **FR-1.6:** A student shall be able to mark attendance (`POST /api/attendance/checkin`) by selecting their name and submitting the active 2-digit `class_code`.
+- **FR-1.7:** The system shall reject check-in attempts with an invalid `class_code` (`InvalidCredentialsError`), an unrecognized student name (`ResourceNotFoundError`), or when no `OPEN` session exists (`SessionClosedError`), returning an explicit HTTP error (`400`/`404`).
+- **FR-1.8:** Duplicate check-ins by the same student within the same session shall be handled idempotently without creating duplicate attendance records.
+- **FR-1.9:** Upon valid check-in, the student's initial verification level shall be recorded as `REGISTERED`, and the lecturer's attendance counter and table shall update in real time via WebSocket.
+- **FR-1.10:** The lecturer shall be able to manually toggle/override any student's attendance status (`POST /api/sessions/{session_id}/override/{student_id}`).
+- **FR-1.11:** The lecturer shall be able to upload a classroom photograph (`POST /api/sessions/{session_id}/audit`) to trigger an asynchronous AI Vision headcount (`IHeadcountStrategy` / `GeminiVisionStrategy`).
+- **FR-1.12:** Upon headcount completion, if `registered_count > ai_headcount`, `ISuspicionStrategy` (`SmartRatioSuspicionStrategy`) shall compute:
+  - **Class-level suspicion (`SuspicionLevel`: `NONE`, `LOW`, `MEDIUM`, `HIGH`)** and explanation based on the delta between `registered_count` and `ai_headcount`.
+  - **Per-student suspicion level** factoring in verification level (`VERIFIED_ACTIVE` vs. `REGISTERED`), polls answered, and questions submitted during the lecture.
+- **FR-1.13:** At the click of the export button (`GET /api/sessions/{session_id}/export`), the lecturer shall be able to download a formatted Excel spreadsheet (`IExportStrategy` / `ExcelExportStrategy`) containing the session's attendance roster, statuses, verification levels, and the uploaded classroom photo.
 
-### 3.4 Feature 4: On-the-Spot KISS Polls
-* **FR-4.1:** The lecturer shall be able to create a live multiple-choice poll (`POST /api/polls`) by specifying a question and comma-separated answer options, automatically closing any previously active poll (`status="closed"`).
-* **FR-4.2:** Active polls (`GET /api/polls/active`) shall automatically appear on connected student mobile interfaces.
-* **FR-4.3:** Students shall be able to submit one vote per active poll (`POST /api/polls/{poll_id}/vote`), upgrading their verification level to `VERIFIED_ACTIVE`.
-* **FR-4.4:** The lecturer dashboard shall display live individual and aggregated poll responses (`GET /api/polls/{poll_id}/results`).
+### 3.2 Feature 2: Real-Time & Offline Student Q&A & Suggestions
+- **FR-2.1:** Students shall be able to submit text questions, comments, or suggestions (`POST /api/messages`) both in real time during class and asynchronously (offline mode) as long as the session remains active and has not been shut down.
+- **FR-2.2:** All submitted messages shall be persistently stored in PocketBase (`messages` collection). When the lecturer console is connected live, messages shall appear immediately via Realtime subscription; if submitted asynchronously or following a transient network interruption, messages shall remain persisted for later review by the lecturer.
+- **FR-2.3:** Submitting a valid message during an active session shall automatically upgrade the student's attendance `verification_level` from `REGISTERED` to `VERIFIED_ACTIVE`.
 
-### 3.5 Feature 5: AI Class Video & Transcript Summarizer
-* **FR-5.1:** The lecturer shall be able to upload a recorded lecture video (`.mp4`) or text transcript (`.txt`) (`POST /api/summarize`) to generate a structured lecture summary.
-* **FR-5.2:** Summarization shall execute asynchronously via `job_store` (`GET /api/jobs/{job_id}`) using `AIService` and Google Gemini (`gemini-3.5-flash-lite` with fallback to `gemini-3.5-flash`).
-* **FR-5.3:** Upon completion, the lecturer UI shall automatically trigger a downloadable Markdown summary file (`summary_<session_id>.md`).
+### 3.3 Feature 3: On-the-Spot KISS Polls
+- **FR-3.1:** The lecturer shall be able to create a live multiple-choice poll (`POST /api/polls`) by specifying a question and comma-separated answer options, automatically closing any previously active poll (`status="closed"`).
+- **FR-3.2:** Active polls (`GET /api/polls/active`) shall automatically appear on connected student mobile interfaces.
+- **FR-3.3:** Students shall be able to submit one vote per active poll (`POST /api/polls/{poll_id}/vote`), upgrading their verification level to `VERIFIED_ACTIVE`.
+- **FR-3.4:** The lecturer dashboard shall display live individual and aggregated poll responses (`GET /api/polls/{poll_id}/results`).
 
-### 3.6 Feature 6: GitHub Repository Similarity Comparison
-* **FR-6.1:** The lecturer (and students via the comparison endpoint) shall be able to compare a target GitHub repository URL (`GET /api/repos/compare`) against the stored student repository corpus to detect code similarity.
-* **FR-6.2:** The lecturer shall be able to import a CSV list of student GitHub repository URLs (`POST /api/repos/import`) into the active comparison corpus via `RepoComparisonService`.
-* **FR-6.3:** Given a target GitHub repository URL, `RepoComparisonService` shall fetch source files via `GitHubClient`, extract structural $k$-shingle code fingerprints (`ISimilarityStrategy` / `TokenShingleSimilarity`), compare against all stored repositories, and return the maximum similarity percentage, count of compared repositories, and a plagiarism flag (`flagged: true` if above threshold).
+### 3.4 Feature 4: AI Class Video & Transcript Summarizer
+- **FR-4.1:** The lecturer shall be able to upload a recorded lecture video (`.mp4`) or text transcript (`.txt`) (`POST /api/summarize`) to generate a structured lecture summary.
+- **FR-4.2:** Summarization shall execute asynchronously via `job_store` (`GET /api/jobs/{job_id}`) using `AIService` and Google Gemini (`gemini-3.5-flash-lite` with fallback to `gemini-3.5-flash`).
+- **FR-4.3:** Upon completion, the lecturer UI shall automatically trigger a downloadable Markdown summary file (`summary_<session_id>.md`).
+
+### 3.5 Feature 5: GitHub Repository Similarity Comparison
+- **FR-5.1:** The lecturer (and students via the comparison endpoint) shall be able to compare a target GitHub repository URL (`GET /api/repos/compare`) against the stored student repository corpus to detect code similarity.
+- **FR-5.2:** The lecturer shall be able to import a CSV list of student GitHub repository URLs (`POST /api/repos/import`) into the active comparison corpus via `RepoComparisonService`.
+- **FR-5.3:** Given a target GitHub repository URL, `RepoComparisonService` shall fetch source files via `GitHubClient`, extract structural $k$-shingle code fingerprints (`ISimilarityStrategy` / `TokenShingleSimilarity`), compare against all stored repositories, and return the maximum similarity percentage, count of compared repositories, and a plagiarism flag (`flagged: true` if above threshold).
 
 ---
 
