@@ -21,8 +21,8 @@ Existing digital classroom tools (video conferencing platforms, static LMS porta
    * **AI Vision Headcount:** The lecturer uploads a classroom photo; Gemini Vision counts visible students automatically.
    * **Automated Suspicion Scoring:** Compares registered check-ins against the AI headcount and individual student engagement (polls answered, questions asked) to assign suspicion levels (`NONE`, `LOW`, `MEDIUM`, `HIGH`) both class-wide and per student.
    * **Live Dashboard & Spreadsheet Export:** Real-time attendance table powered by WebSockets with manual override and one-click CSV/Excel export.
-2. **Real-Time Student Q&A & Suggestions:**
-   * Students submit live questions or feedback from their phones, appearing immediately in the lecturer's live console and automatically upgrading their verification status to `VERIFIED_ACTIVE`.
+2. **Real-Time & Offline Student Q&A & Suggestions:**
+   * Students submit questions, comments, or suggestions from their phones both in real time during class and offline (persisted in PocketBase for asynchronous lecturer review), appearing immediately in the lecturer's console when live and automatically upgrading their verification status to `VERIFIED_ACTIVE`.
 3. **On-the-Spot KISS Polls:**
    * Lecturers create quick multiple-choice polls during class; students vote on their phones and results stream live to the lecturer's screen.
 4. **AI Class Video & Transcript Summarizer:**
@@ -58,49 +58,63 @@ The system runs as a containerized microservices stack orchestrated with **Docke
 ```text
 oop2/
 ├── backend/
-│   ├── interfaces/                 # Abstract base classes & contracts (SOLID DIP)
-│   │   ├── repository.py           # IDataRepository persistence interface
-│   │   └── strategies.py           # IHeadcountStrategy, ISuspicionStrategy, IExportStrategy
-│   ├── models/                     # Core domain entities & custom exceptions
-│   │   ├── domain.py               # SuspicionLevel, Student, ClassSession, AttendanceRecord, SuspicionReport
-│   │   └── exceptions.py           # DomainError hierarchy
-│   ├── repositories/               # Data access implementations
-│   │   └── pocketbase_repo.py      # PocketBaseRepository REST API persistence
-│   ├── services/                   # Core business logic & external integrations
-│   │   ├── attendance_service.py   # AttendanceService & AuditResult
-│   │   ├── ai_service.py           # AIService (Gemini video summary & homework review)
+│   ├── interfaces/                    # Abstract base classes & contracts (SOLID DIP)
+│   │   ├── repository.py              # IDataRepository persistence interface
+│   │   └── strategies.py              # IHeadcountStrategy, ISuspicionStrategy, IExportStrategy
+│   ├── models/                        # Core domain entities & custom exceptions
+│   │   ├── domain.py                  # SuspicionLevel, Student, ClassSession, AttendanceRecord, SuspicionReport
+│   │   └── exceptions.py              # DomainError hierarchy
+│   ├── repositories/                  # Data access implementations
+│   │   └── pocketbase_repo.py         # PocketBaseRepository REST API persistence
+│   ├── services/                      # Core business logic & external integrations
+│   │   ├── attendance_service.py      # AttendanceService & AuditResult
+│   │   ├── ai_service.py              # AIService (Gemini video summary & homework review)
 │   │   ├── repo_comparison_service.py # RepoComparisonService (CSV ingestion & similarity)
-│   │   ├── github_client.py        # GitHubClient (authenticated GitHub API wrapper)
-│   │   └── job_store.py            # Non-blocking background worker queue
-│   ├── strategies/                 # Concrete Strategy Pattern implementations
-│   │   ├── vision_strategy.py      # GeminiVisionStrategy & MockHeadcountStrategy
-│   │   ├── suspicion_strategy.py   # SmartRatioSuspicionStrategy
-│   │   ├── export_strategy.py      # ExcelExportStrategy
-│   │   └── similarity_strategy.py  # ISimilarityStrategy & TokenShingleSimilarity
-│   ├── facade.py                   # SmartClassFacade (unified backend entry point)
-│   ├── factory.py                  # SystemFactory (dependency injection & bootstrap)
-│   ├── main.py                     # FastAPI routes, startup auto-migration & static serving
-│   ├── Dockerfile                  # Backend container image definition
-│   └── requirements.txt            # Python dependencies
+│   │   ├── github_client.py           # GitHubClient (authenticated GitHub API wrapper)
+│   │   └── job_store.py               # Non-blocking background worker queue
+│   ├── strategies/                    # Concrete Strategy Pattern implementations
+│   │   ├── vision_strategy.py         # GeminiVisionStrategy & MockHeadcountStrategy
+│   │   ├── suspicion_strategy.py      # SmartRatioSuspicionStrategy
+│   │   ├── export_strategy.py         # ExcelExportStrategy
+│   │   └── similarity_strategy.py     # ISimilarityStrategy & TokenShingleSimilarity
+│   ├── tests/                         # Automated unit & integration test suite (pytest)
+│   │   ├── conftest.py                # Shared pytest fixtures (mock_repo, attendance_service, sample entities)
+│   │   ├── test_facade_and_repos.py   # Tests for SmartClassFacade, GitHubClient, RepoComparisonService & ExcelExportStrategy
+│   │   ├── test_services.py           # Tests for AttendanceService (check-in, polls, Q&A upgrades & headcount audit)
+│   │   └── test_strategies.py         # Tests for SmartRatioSuspicionStrategy & TokenShingleSimilarity
+│   ├── facade.py                      # SmartClassFacade (unified backend entry point)
+│   ├── factory.py                     # SystemFactory (dependency injection & bootstrap)
+│   ├── main.py                        # FastAPI routes, startup auto-migration & static serving
+│   ├── Dockerfile                     # Backend container image definition
+│   └── requirements.txt               # Python dependencies
 ├── frontend/
-│   ├── login.html                  # Lecturer authentication page
-│   ├── lecturer.html               # Lecturer live control dashboard & projector QR view
-│   └── index.html                  # Student KISS mobile web interface (/student)
+│   ├── login.html                     # Lecturer authentication page
+│   ├── lecturer.html                  # Lecturer live control dashboard & projector QR view
+│   └── index.html                     # Student KISS mobile web interface (/student)
 ├── demo_assets/
-│   └── students.csv                # Class roster seeded automatically into PocketBase
-├── docs/                           # Software engineering deliverables (To-Do items 3–9)
-│   ├── Tools_Report.md             # Technical tools evaluation & real-life benchmarks
-│   ├── SoW.md                      # Statement of Work
-│   ├── SRS.md                      # Software Requirements Specification
-│   ├── Use_Cases.md                # Client stories & main use cases
-│   ├── Components.md               # Software component definitions
-│   ├── Diagrams.md                 # Low-level UML Class & Sequence diagrams
-│   └── Testing_Strategy.md         # Testing strategy mapped to system classes
-├── tests/                          # Automated unit & integration test suite (pytest)
-├── Caddyfile                       # Reverse proxy routing rules
-├── docker-compose.yml              # Multi-container orchestration
-└── README.md                       # Project overview, setup & conclusions
+│   └── students.csv                   # Class roster seeded automatically into PocketBase
+├── docs/                              # Software engineering deliverables (To-Do items 3–9)
+│   ├── Tools_Report.md                # Technical tools evaluation & real-life benchmarks
+│   ├── SoW.md                         # Statement of Work
+│   ├── SRS.md                         # Software Requirements Specification
+│   ├── Use_Cases.md                   # Client stories & main use cases
+│   ├── Components.md                  # Software component definitions
+│   ├── Diagrams.md                    # Low-level UML Class & Sequence diagrams
+│   └── Testing_Strategy.md            # Testing strategy mapped to system classes
+├── .env.example                       # Environment variables template (copy to .env and fill keys)
+├── Caddyfile                          # Reverse proxy routing rules
+├── docker-compose.yml                 # Multi-container orchestration
+├── featur2test.py                     # Demo load-testing script simulating 50 concurrent student Q&A messages
+├── load_test.py                       # Demo load-testing script simulating 50 concurrent student check-ins
+└── README.md                          # Project overview, setup, demo guide & conclusions
 ```
+
+### Automated Test Suite (`backend/tests/`)
+The `backend/tests/` directory provides isolated `pytest` unit and integration tests covering the core OOP layers without requiring live external API calls:
+* **`conftest.py`:** Configures module paths and supplies reusable test fixtures (`mock_repo`, `attendance_service` injected with `MockHeadcountStrategy`, `sample_student`, and `sample_session`).
+* **`test_services.py`:** Verifies `AttendanceService` business logic, including valid check-ins, invalid `class_code` rejection (`InvalidCredentialsError`), closed session handling (`SessionClosedError`), unknown student validation (`ResourceNotFoundError`), duplicate check-in idempotency, automatic poll closing, `VERIFIED_ACTIVE` status upgrades upon Q&A or poll voting, and hybrid vision headcount auditing.
+* **`test_facade_and_repos.py`:** Tests `ExcelExportStrategy` `.xlsx` binary generation, `GitHubClient` URL parsing and mocked repository file fetching, `RepoComparisonService` CSV ingestion and similarity comparison, and `SmartClassFacade` tunnel URL extraction from `tunnel.log`.
+* **`test_strategies.py`:** Validates `SmartRatioSuspicionStrategy` class-level delta scoring (`NONE` vs. `HIGH`) and per-student risk classification, as well as `TokenShingleSimilarity` $k$-shingle fingerprinting and Jaccard similarity scoring.
 
 ### `backend/requirements.txt`
 ```text
@@ -136,20 +150,26 @@ All required software engineering artifacts are maintained under the `docs/` dir
 
 ## 6. Setup & Running the Application
 
+> **Note:** To use the AI features (Vision headcount, video summary, homework review), you must provide a valid `GEMINI_API_KEY` in the `.env` file (obtainable from Google AI Studio).
+
 ### Prerequisites
 * **Docker Desktop** (with Docker Compose v2)
 * **Google Gemini API Key** (for Vision headcount, lecture summary, and homework review)
 * **GitHub Personal Access Token** (optional, increases GitHub API limit from 60 to 5,000 req/hr)
 
 ### 1. Environment Configuration
-Create a `.env` file in the root directory (`oop2/.env`):
+Copy `.env.example` to `.env` in the root directory (`cp .env.example .env`) and fill in your actual API keys (`.env` is excluded from Git via `.gitignore`):
 ```env
-PB_ADMIN_EMAIL=admin@smartclass.local
-PB_ADMIN_PASSWORD=ChangeMe123!
+PB_ADMIN_EMAIL=admin@example.com
+PB_ADMIN_PASSWORD=1234567890
+POCKETBASE_URL=http://pocketbase:8090
+PYTHONUNBUFFERED=1
+
 GEMINI_API_KEY=your_gemini_api_key_here
 GEMINI_VISION_MODEL=gemini-3.5-flash-lite
 GEMINI_SUMMARY_MODEL=gemini-3.5-flash-lite
 GEMINI_FALLBACK_MODEL=gemini-3.5-flash
+
 GITHUB_TOKEN=your_github_token_here
 ```
 
@@ -163,15 +183,61 @@ docker compose up -d
 * **Lecturer Dashboard:** `http://localhost:8080/lecturer`
 * **Student Mobile View (Local):** `http://localhost:8080/student` (or scan the live QR code displayed on the lecturer dashboard for public mobile access)
 
-### 4. Running Automated Tests
-```bash
-docker exec -it class_python_backend pytest /app/tests -v
-```
+### 4. Running Automated Tests & Demo Load Scripts
+* **Unit & Service Test Suite (`pytest`):**
+  ```bash
+  docker exec -it class_python_backend pytest /app/tests -v
+  ```
+* **50-Student Concurrency Load Tests (requires an open session):**
+  ```bash
+  python load_test.py      # Simulates 50 concurrent attendance check-ins
+  python featur2test.py    # Simulates 50 concurrent student Q&A submissions
+  ```
 
 ---
 
-## 7. Results & Conclusions
+## 7. Demo & Usage Guide
 
-* **Concurrency & Live Demo Readiness:** Load testing with 50 concurrent simulated students (`ThreadPoolExecutor`) confirmed that simultaneous check-ins (`POST /api/attendance/checkin`) and live question submissions (`POST /api/messages`) complete within ~1–2 seconds without SQLite locking errors, updating the lecturer dashboard in real time via WebSockets.
+Follow these steps to run a complete end-to-end demonstration of the Smart Classroom system.
+
+### Step 1: Lecturer Setup & Session Initiation
+1. Open `http://localhost:8080/` and log in (default: `admin@example.com` / `1234567890`).
+2. On the dashboard, click **"פתח רישום נוכחות"** (Open Attendance).
+   - *Note: The system automatically loads the student roster (`students.csv`) on startup. If it's empty, the UI will automatically seed it.*
+3. A dynamic QR code, a 2-digit class code, and a live registration counter will appear on the screen (for projector display).
+
+### Step 2: Student Mobile Check-In (Feature 1)
+1. Scan the QR code with a smartphone (or open the link directly).
+2. Select a name from the dropdown, enter the 2-digit class code shown on the projector, and click **"אשר נוכחות"** (Confirm).
+3. The lecturer's live counter and table will update instantly via WebSockets.
+
+### Step 3: Live Q&A & KISS Polls (Features 2 & 3)
+1. **Student side:** Type a question in the text box and click **"שלח שאלה"**. The message will instantly appear in the lecturer's black console.
+2. **Lecturer side:** Enter a poll question and comma-separated options (e.g., `כן, לא`), then click **"צור סקר"**.
+3. **Student side:** The poll appears automatically on the phone. Click an option to vote.
+4. **Lecturer side:** Live results stream into the "תוצאות סקר נוכחי" table.
+
+### Step 4: AI Lecture Summary (Feature 4)
+1. Under "סיכום שיעור (AI)", upload a short `.mp4` video or `.txt` transcript.
+2. Click **"צור סיכום"**. The system processes it asynchronously and automatically downloads a structured Markdown summary file.
+
+### Step 5: Close Session & Export (Feature 1)
+1. At the bottom of the attendance card, enter the final physical headcount and click **"אשר וסגור רישום"**.
+2. The system will automatically generate and download a formatted Excel (`XLSX`) spreadsheet containing the attendance roster, statuses, and the uploaded classroom photo.
+
+### Step 6: AI Vision Headcount & Suspicion Audit (Feature 1)
+1. On the lecturer dashboard, under "בקרת כמות היברידית", upload a classroom photo.
+2. Click **"ספור ראשים וחשב דרגת חשד"**.
+3. The background worker will process the image via Gemini Vision and display the class-level suspicion score, the headcount delta, and a per-student suspicion breakdown.
+
+### Step 7: GitHub Homework Comparison (Feature 5)
+1. At the bottom of the dashboard, upload a `.csv` of student GitHub links using **"העלה קובץ קישורים"**.
+2. Paste a target repository URL and click **"השווה למטלות אחרות"** to run structural code similarity analysis.
+
+---
+
+## 8. Results & Conclusions
+
+* **Concurrency & Live Demo Readiness:** Load testing with 50 concurrent simulated students (`load_test.py` and `featur2test.py` via `ThreadPoolExecutor`) confirmed that simultaneous check-ins (`POST /api/attendance/checkin`) and live question submissions (`POST /api/messages`) complete within ~1–2 seconds without SQLite locking errors, updating the lecturer dashboard in real time via WebSockets.
 * **AI Performance & Latency:** Offloading Gemini Vision headcounts and video summarization to an asynchronous background job store (`job_store.py`) eliminated HTTP timeouts and delivered headcount audits in ~1–3 seconds.
 * **Architecture Takeaway:** Combining a strict OOP backend (`SmartClassFacade`, `SystemFactory`, Strategy & Repository patterns) with lightweight KISS frontend templates enabled rapid iteration ("vibe coding" + structured engineering) while keeping every core component isolated and unit-testable.
