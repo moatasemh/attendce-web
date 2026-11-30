@@ -4,6 +4,7 @@
 **Assignment:** Ex2 — Vibe Coding & Deep Designing: Web-Based Teaching Tool  
 
 ---
+> **New to Smart Classroom?** For a quick, visual walkthrough of the entire classroom experience—designed for any reader with zero technical background—**[open the 3-Page Product Overview Presentation](./smart_classroom_presentation.pdf)**.
 
 ## 1. Problem Statement & Motivation
 
